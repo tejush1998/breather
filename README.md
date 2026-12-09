@@ -8,6 +8,8 @@ Breather gives you that moment. It finds where the pitch ends and pauses there, 
 
 <p align="center"><img src="media/demo.gif" alt="A video plays, reaches a blue tick on the progress bar, pauses, and Breather's card asks: That was the pitch. It dives in from here. Do you want the rest?" width="820"></p>
 
+▶ [Watch the 21-second launch video, with sound](media/breather.mp4)
+
 ## Install
 
 Breather isn't on the Chrome Web Store yet. Load it unpacked:
