@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Breather settings</title>
+<style>
+  :root { --bg: #fff; --text: #0f0f0f; --muted: #606060; --field: #f2f2f2; --border: #d9d9d9; --accent: #065fd4; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f0f0f; --text: #f1f1f1; --muted: #aaa; --field: #272727; --border: #3f3f3f; --accent: #3ea6ff; }
+  }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, sans-serif; }
+  main { max-width: 560px; margin: 0 auto; padding: 32px 16px; }
+  h1 { margin: 0 0 4px; font-size: 22px; }
+  h2 { margin: 32px 0 8px; font-size: 16px; }
+  .lede, .hint { color: var(--muted); }
+  .hint { margin: -6px 0 16px; font-size: 13px; }
+  label { display: block; margin-bottom: 14px; font-weight: 600; font-size: 14px; }
+  input, select { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--field); color: var(--text); font: 14px ui-monospace, Menlo, monospace; }
+  button { padding: 8px 16px; border: 0; border-radius: 999px; background: var(--accent); color: var(--bg); font: 600 14px system-ui, sans-serif; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--accent); border: 1px solid var(--border); }
+  code { font-size: 12px; }
+  #status { margin-left: 10px; color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Breather</h1>
+  <p class="lede">Finds where a YouTube video's opening pitch ends and, right there, asks whether you want the rest before it dives in.</p>
+
+  <form id="form">
+    <label>When the pitch ends
+      <select id="mode">
+        <option value="pause">Pause and ask</option>
+        <option value="warn">Show a note, keep playing</option>
+      </select>
+    </label>
+    <label>API key <input id="apiKey" type="password" autocomplete="off" spellcheck="false"></label>
+    <p class="hint">A key for the endpoint below. With OpenRouter, create one at openrouter.ai/keys.</p>
+    <label>Model <input id="model" spellcheck="false"></label>
+    <label>Base URL <input id="baseUrl" type="url" spellcheck="false"></label>
+    <p class="hint">Any OpenAI-compatible endpoint: OpenRouter, a local server (Ollama, LM Studio, a proxy) on localhost, or another provider, which asks for permission when you save.</p>
+    <label>Extra headers <input id="headers" spellcheck="false" placeholder='{"X-Title": "Breather"}'></label>
+    <p class="hint">Optional JSON object, sent with every request. For proxies that route or tag calls by header.</p>
+    <button type="submit">Save</button><span id="status" role="status"></span>
+  </form>
+
+  <h2>Saved answers</h2>
+  <p class="lede">Each video's answer is kept, up to 500, so a video you come back to doesn't ask the model again.</p>
+  <button id="clear" class="ghost" type="button">Clear saved answers</button><span id="count"></span>
+</main>
+<script src="options.js"></script>
+</body>
+</html>

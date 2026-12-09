@@ -1,0 +1,66 @@
+/* The card sits over the video, so it is always light text on a dark scrim, whatever YouTube's
+   theme. YouTube sets the root font size to 10px, so sizes here are in px. */
+#breather-card {
+  position: absolute;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(6px);
+  font: 400 15px/22px Roboto, Arial, sans-serif;
+  color: #f1f1f1;
+  animation: br-in 0.25s ease-out;
+}
+/* Warn-only mode: a banner at the top that leaves the video playing and clickable. */
+#breather-card[data-mode='warn'] {
+  inset: 16px 16px auto auto;
+  display: block;
+  background: none;
+  backdrop-filter: none;
+}
+#breather-card .br-box {
+  max-width: min(460px, 86%);
+  padding: 20px 24px;
+  border-radius: 16px;
+  background: rgba(28, 28, 28, 0.94);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+#breather-card[data-mode='warn'] .br-box { max-width: 360px; padding: 14px 16px; }
+#breather-card p { margin: 0 0 10px; }
+#breather-card .br-label { margin-bottom: 6px; font-size: 12px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: #aaa; }
+#breather-card .br-title { font-size: 19px; line-height: 26px; font-weight: 500; }
+#breather-card .br-promise { padding-left: 12px; border-left: 3px solid #3ea6ff; color: #ddd; }
+#breather-card .br-ask { color: #aaa; }
+#breather-card .br-actions { display: flex; gap: 10px; margin-top: 16px; }
+#breather-card button {
+  padding: 9px 18px;
+  border: 0;
+  border-radius: 999px;
+  font: 500 14px/20px Roboto, Arial, sans-serif;
+  cursor: pointer;
+}
+#breather-card .br-keep { background: #f1f1f1; color: #0f0f0f; }
+#breather-card .br-leave { background: rgba(255, 255, 255, 0.12); color: #f1f1f1; }
+#breather-card button:hover { filter: brightness(0.9); }
+#breather-card button:focus-visible { outline: 2px solid #3ea6ff; outline-offset: 2px; }
+@keyframes br-in { from { opacity: 0; } }
+
+/* While page.js turns captions on just to read them, they aren't drawn on the video. */
+html.breather-quiet-cc .ytp-caption-window-container,
+html.breather-quiet-cc .caption-window {
+  visibility: hidden !important;
+}
+
+/* Where the pitch ends, on the progress bar. */
+#breather-tick {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 3px;
+  margin-left: -1px;
+  z-index: 50;
+  border-radius: 2px;
+  background: #3ea6ff;
+  pointer-events: none;
+}

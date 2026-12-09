@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "Breather",
+  "version": "0.1.0",
+  "description": "Pauses a YouTube video where its opening pitch ends and asks whether you want the rest, before it dives in.",
+  "permissions": ["storage"],
+  "host_permissions": ["https://openrouter.ai/*", "http://localhost/*", "http://127.0.0.1/*"],
+  "optional_host_permissions": ["https://*/*"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "content_scripts": [
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "js": ["page.js"],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": { "default_title": "Breather settings" },
+  "options_ui": { "page": "options.html", "open_in_tab": true }
+}
