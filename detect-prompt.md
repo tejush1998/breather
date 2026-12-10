@@ -6,6 +6,7 @@ Find that cut: the first transcript line that is no longer the pitch. That is th
 
 - If a sponsor read, a channel intro, or a "subscribe" ask comes right after the pitch, the cut is still where the pitch ends, at the start of that segment.
 - A one-line title read ("Here's why X") counts only if it is followed by a clear jump into the content.
+- A cold open counts too when, instead of promising, it sets up the theme: a run of short anecdotes, examples or a montage that establishes what the video is about, after which the first real section begins (a title card or music sting, a new scene, a host greeting the audience, a skit, "so let's get into it"). The cut is where that opening ends, even when the video never says "in this video".
 - A news segment, interview or podcast counts too when it opens with a host setting up the story: summarizing what happened, why it's alarming, what's at stake, before handing to the guest or the report ("Joining us now…", "Let's get into it"). The cut is where the setup ends.
 - It is not a pitch when the video simply starts its content from the first line (a conversation that begins with the first question, a trailer, a lecture that starts teaching), or when it opens with a slow greeting and eases in. Then answer `"pitch": false`.
 - If the pitch is still going at the end of the transcript you were given, answer `"pitch": false`.

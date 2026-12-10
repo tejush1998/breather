@@ -1,13 +1,16 @@
 // What the model reads and how its answer is turned into the moment to pause. Shared by
 // background.js and test/try.mjs, so a prompt change can be tried on saved captions first.
 
-export const WINDOW_SECONDS = 240; // only the opening matters
+export const WINDOW_SECONDS = 360; // only the opening matters
+// A pitch has to end in the first 40% of the video; on short videos the window shrinks to match, so a
+// preview that runs most of a 5-minute video reads as "still going" instead of a pitch.
+export const windowFor = (duration) => Math.min(WINDOW_SECONDS, Math.max(60, (Number(duration) || Infinity) * 0.4));
 export const MIN_DURATION = 120; // shorter videos have no room for a pitch worth stopping at
 const LINE_SECONDS = 4;
 
 // json3 caption events → one { t, w } per word, t in seconds. Auto-captions time every word
 // (tOffsetMs); human captions only time the event, so its words are spread evenly across it.
-export function wordsFrom(events) {
+export function wordsFrom(events, duration) {
   const timed = events.filter((e) => e.segs?.some((s) => s.utf8.trim())).sort((a, b) => a.tStartMs - b.tStartMs);
   const words = [];
   timed.forEach((e, i) => {
@@ -20,14 +23,15 @@ export function wordsFrom(events) {
       parts.forEach((w, k) => words.push({ t: (from + ((to - from) * k) / parts.length) / 1000, w }));
     });
   });
-  return words.filter((w) => w.t <= WINDOW_SECONDS + 20);
+  return words.filter((w) => w.t <= windowFor(duration) + 20);
 }
 
 // Words → lines of about four seconds, each stamped with the second it starts, for the model.
-export function linesFrom(words) {
+export function linesFrom(words, duration) {
   const lines = [];
+  const end = windowFor(duration);
   for (const { t, w } of words) {
-    if (t > WINDOW_SECONDS) break;
+    if (t > end) break;
     const last = lines.at(-1);
     if (!last || t - last.start >= LINE_SECONDS) lines.push({ start: Math.floor(t), text: w });
     else last.text += ` ${w}`;
@@ -43,7 +47,7 @@ export function describe(video, lines) {
     `Length: ${clock(video.duration)}`,
     ...(video.chapters?.length ? [`Creator's chapters: ${video.chapters.map((c) => `${clock(c.start)} ${c.title}`).join(' | ')}`] : []),
     '',
-    `Transcript of the first ${Math.min(WINDOW_SECONDS, video.duration) / 60} minutes, each line stamped with the second it starts:`,
+    `Transcript of the first ${+(windowFor(video.duration) / 60).toFixed(1)} minutes, each line stamped with the second it starts:`,
     ...lines.map((l) => `[${l.start}s] ${l.text}`),
   ].join('\n');
 }
