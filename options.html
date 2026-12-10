@@ -35,6 +35,14 @@
         <option value="warn">Show a note, keep playing</option>
       </select>
     </label>
+    <label>"Not for me" does
+      <select id="leave">
+        <option value="pause">Stay on the video, locked until you reload</option>
+        <option value="back">Go back to the previous page</option>
+        <option value="close">Close the tab</option>
+      </select>
+    </label>
+    <p class="hint">Going back returns to wherever you came from: your feed, search, or another site. A video opened in a new tab goes to the YouTube home page.</p>
     <label>API key <input id="apiKey" type="password" autocomplete="off" spellcheck="false"></label>
     <p class="hint">A key for the endpoint below. With OpenRouter, create one at openrouter.ai/keys.</p>
     <label>Model <input id="model" spellcheck="false"></label>
@@ -42,11 +50,13 @@
     <p class="hint">Any OpenAI-compatible endpoint: OpenRouter, a local server (Ollama, LM Studio, a proxy) on localhost, or another provider, which asks for permission when you save.</p>
     <label>Extra headers <input id="headers" spellcheck="false" placeholder='{"X-Title": "Breather"}'></label>
     <p class="hint">Optional JSON object, sent with every request. For proxies that route or tag calls by header.</p>
+    <label>Extra body fields <input id="body" spellcheck="false" placeholder='{"provider": {"order": ["fireworks"], "allow_fallbacks": false}}'></label>
+    <p class="hint">Optional JSON object added to every request, such as OpenRouter's provider routing.</p>
     <button type="submit">Save</button><span id="status" role="status"></span>
   </form>
 
   <h2>Saved answers</h2>
-  <p class="lede">Each video's answer is kept, up to 500, so a video you come back to doesn't ask the model again.</p>
+  <p class="lede">Each video's answer is kept (up to 500) and so is its summary (up to 300), so a video you come back to doesn't ask the model again.</p>
   <button id="clear" class="ghost" type="button">Clear saved answers</button><span id="count"></span>
 </main>
 <script src="options.js"></script>

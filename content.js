@@ -1,6 +1,7 @@
 // On each watch page: asks page.js for the opening captions, asks background.js where the pitch
 // ends, marks that moment on the progress bar, and when playback reaches it, pauses and asks
-// whether to go on. Each video asks once; seeking back doesn't ask again.
+// whether to go on. Each video asks once; seeking back doesn't ask again. The same captions feed the
+// summary under the video (summary.js).
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -19,6 +20,9 @@ function reset() {
   clearInterval(watcher);
   document.getElementById('breather-card')?.remove();
   document.getElementById('breather-tick')?.remove();
+  document.getElementById('breather-notice')?.remove();
+  unlock();
+  panelClose();
 }
 
 function onNavigate() {
@@ -29,22 +33,42 @@ function onNavigate() {
 }
 
 async function start(id) {
-  const c = { id, phase: 'captions', verdict: null, mode: 'pause', fired: false };
+  const c = { id, phase: 'captions', verdict: null, mode: 'pause', leave: 'pause', fired: false };
   current = c;
 
-  const { hasKey, mode, cached } = await chrome.runtime.sendMessage({ type: 'lookup', id });
+  const s = await chrome.runtime.sendMessage({ type: 'lookup', id });
+  const { enabled, summary, hasKey, mode, leave, cached, cachedSummary } = s;
   if (c !== current) return;
+  if (!enabled && !summary) {
+    c.phase = 'off';
+    return log('turned off in the popup');
+  }
   c.mode = mode;
-  if (cached) return arm(c, cached);
-  if (!hasKey) return log('no API key yet; add it in the extension settings');
+  c.leave = leave;
+  if (summary) panelOpen(id, cachedSummary);
+  if (enabled && cached) arm(c, cached);
+  const needPitch = enabled && !cached;
+  const needSummary = summary && !cachedSummary;
+  if (!needPitch && !needSummary) return;
+  if (!hasKey) {
+    log('no API key yet; add it in the extension settings');
+    if (needSummary) panelNoKey(id);
+    return needPitch && notice(c, 'Add an API key in the settings to start.');
+  }
 
   const answer = await askPage(id);
   if (c !== current) return;
-  if (answer.error) return log(answer.error);
+  if (needSummary) panelRun(id, answer);
+  if (!needPitch) return;
+  if (answer.error) {
+    log(answer.error);
+    return notice(c, `Couldn't read this video: ${answer.error}`);
+  }
   if (answer.video?.live) return log('live stream, skipped');
   if (answer.captionsError) {
     c.phase = 'nocaptions';
-    return log(`couldn't read the captions (${answer.captionsError}); turning on CC makes it try again`);
+    log(`couldn't read the captions (${answer.captionsError}); turning on CC makes it try again`);
+    return notice(c, `Couldn't read the captions (${answer.captionsError}). Turning on CC makes it try again.`);
   }
   if (!answer.captions) return log('no captions, skipped');
 
@@ -52,14 +76,18 @@ async function start(id) {
   const started = Date.now();
   const { verdict, error } = await chrome.runtime.sendMessage({ type: 'detect', id, video: answer.video, events: answer.captions.events });
   if (c !== current) return;
-  if (error) return log(error);
+  if (error) {
+    log(error);
+    return notice(c, `Couldn't reach the model: ${error}`);
+  }
   log(`answered in ${((Date.now() - started) / 1000).toFixed(1)}s`);
   arm(c, verdict);
 }
 
 function askPage(id) {
   return new Promise((resolve) => {
-    const timer = setTimeout(() => finish({ error: "YouTube's page didn't answer" }), 20000);
+    // page.js can wait up to two minutes for an ad to end before it turns captions on.
+    const timer = setTimeout(() => finish({ error: "YouTube's page didn't answer" }), 150000);
     const onAnswer = (e) => {
       const data = JSON.parse(e.detail);
       if (data.id === id) finish(data);
@@ -114,6 +142,69 @@ function showTick(c, video) {
   bar.append(tick);
 }
 
+// ---- A note on the player when Breather can't do its job (no key, the model call failed)
+
+async function notice(c, message) {
+  // The player can still be building after a navigation.
+  for (let i = 0; i < 20 && !player(); i++) await new Promise((r) => setTimeout(r, 250));
+  if (c !== current || !player()) return;
+  document.getElementById('breather-notice')?.remove();
+  const el = Object.assign(document.createElement('div'), { id: 'breather-notice', role: 'status' });
+  const text = message.length > 170 ? `${message.slice(0, 170)}…` : message;
+  el.innerHTML = `<span class="bn-mark"><i></i><i></i></span><span class="bn-text"><b>Breather</b> ${esc(text)}</span>
+    <button type="button" data-act="settings">Settings</button><button type="button" class="bn-close" data-act="close" aria-label="Dismiss">×</button>`;
+  for (const type of ['click', 'mousedown', 'mouseup', 'dblclick', 'keydown']) el.addEventListener(type, (e) => e.stopPropagation());
+  el.addEventListener('click', (e) => {
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act === 'settings') chrome.runtime.sendMessage({ type: 'options' }).catch(() => {});
+    if (act) el.remove();
+  });
+  player().append(el);
+  setTimeout(() => el.remove(), 10000);
+}
+
+// ---- "Not for me" while staying on the video: a tint with no way past it. Only reloading the page
+// (or leaving the video) lets it play again.
+
+const PLAY_KEYS = new Set([' ', 'k', 'K', 'MediaPlayPause', 'MediaPlay']);
+let lock = null; // { el, video, onPlay, onKey }
+
+function lockOut(c, video) {
+  unlock();
+  video.pause();
+  const el = Object.assign(document.createElement('div'), { id: 'breather-lock' });
+  el.innerHTML = `
+    <div class="bl-box">
+      <p class="bl-label">Breather</p>
+      <p class="bl-title">You passed on this one.</p>
+      ${c.verdict?.promise ? `<p class="bl-promise">${esc(c.verdict.promise)}</p>` : ''}
+      <p class="bl-hint">Changed your mind? Reload the page.</p>
+    </div>`;
+  // Nothing on the tint reaches the player: no click-to-play, no double-click fullscreen.
+  for (const type of ['click', 'mousedown', 'mouseup', 'dblclick', 'keydown', 'pointerdown']) el.addEventListener(type, (e) => e.stopPropagation());
+
+  // YouTube's play shortcuts are caught before YouTube sees them; anything that still starts the
+  // video (media keys, another tab's controls) is paused again.
+  const onKey = (e) => {
+    if (!PLAY_KEYS.has(e.key) || e.target.closest?.('input, textarea, [contenteditable]')) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  };
+  const onPlay = () => video.pause();
+  window.addEventListener('keydown', onKey, true);
+  video.addEventListener('play', onPlay);
+  lock = { el, video, onPlay, onKey };
+  player()?.append(el);
+}
+
+function unlock() {
+  if (!lock) return;
+  window.removeEventListener('keydown', lock.onKey, true);
+  lock.video.removeEventListener('play', lock.onPlay);
+  lock.el.remove();
+  lock = null;
+}
+
 // ---- The question
 
 function showCard(c, video) {
@@ -142,8 +233,13 @@ function showCard(c, video) {
     }
     if (act === 'leave') {
       close();
-      if (history.length > 1) history.back();
-      else location.assign('/');
+      // What "Not for me" does is a setting: lock the video until a reload (default), go back, or close the tab.
+      if (c.leave === 'close') chrome.runtime.sendMessage({ type: 'closeTab' }).catch(() => {});
+      else if (c.leave === 'pause') lockOut(c, video);
+      else if (c.leave === 'back') {
+        if (history.length > 1) history.back();
+        else location.assign('/');
+      }
     }
   });
   // Pressing play (space, k, the play button) answers "keep watching" too.
@@ -168,9 +264,18 @@ document.addEventListener('yt-navigate-start', (e) => {
 document.addEventListener('yt-navigate-finish', onNavigate);
 // Captions turned on after they couldn't be read: the player's own request now has them.
 document.addEventListener('breather:captions', (e) => {
-  if (current?.id === e.detail && current.phase === 'nocaptions') start(current.id);
+  if (current?.id === e.detail && (current.phase === 'nocaptions' || panelWantsCaptions(e.detail))) start(current.id);
 });
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && changes.apiKey?.newValue && current && current.phase === 'captions') start(current.id);
+  if (area !== 'local') return;
+  // The popup's switches: off stops at once (removing the card, tick or summary), on starts on the
+  // current video.
+  if ('enabled' in changes || 'summary' in changes) {
+    const id = watchId();
+    reset();
+    if (id) start(id);
+    return;
+  }
+  if (changes.apiKey?.newValue && current && current.phase === 'captions') start(current.id);
 });
 onNavigate();

@@ -1,4 +1,4 @@
-const DEFAULTS = { apiKey: '', baseUrl: 'https://openrouter.ai/api/v1', model: 'z-ai/glm-5.3-flash', headers: '', mode: 'pause' };
+const DEFAULTS = { apiKey: '', baseUrl: 'https://openrouter.ai/api/v1', model: 'z-ai/glm-5.3-flash', headers: '', body: '', mode: 'pause', leave: 'pause' };
 const ALLOWED = ['openrouter.ai', 'localhost', '127.0.0.1']; // in the manifest's host_permissions
 const FIELDS = Object.keys(DEFAULTS);
 const $ = (id) => document.getElementById(id);
@@ -7,7 +7,8 @@ const say = (text) => ($('status').textContent = text);
 async function showCount() {
   const all = await chrome.storage.local.get(null);
   const n = Object.keys(all).filter((k) => k.startsWith('verdict:')).length;
-  $('count').textContent = ` ${n === 1 ? '1 video' : `${n} videos`}`;
+  const s = Object.keys(all).filter((k) => k.startsWith('summary:')).length;
+  $('count').textContent = ` ${n === 1 ? '1 answer' : `${n} answers`}, ${s === 1 ? '1 summary' : `${s} summaries`}`;
 }
 
 $('form').addEventListener('submit', async (e) => {
@@ -25,6 +26,12 @@ $('form').addEventListener('submit', async (e) => {
   } catch {
     return say('Extra headers must be a JSON object of strings, like {"X-Title": "Breather"}.');
   }
+  try {
+    const b = values.body ? JSON.parse(values.body) : {};
+    if (!b || typeof b !== 'object' || Array.isArray(b)) throw 0;
+  } catch {
+    return say('Extra body fields must be a JSON object, like {"provider": {"order": ["fireworks"]}}.');
+  }
   // The background can only call hosts the browser has allowed. This runs before any await so the
   // browser still counts the click as the reason for asking.
   if (!ALLOWED.includes(url.hostname)) {
@@ -37,7 +44,7 @@ $('form').addEventListener('submit', async (e) => {
 
 $('clear').addEventListener('click', async () => {
   const all = await chrome.storage.local.get(null);
-  await chrome.storage.local.remove(Object.keys(all).filter((k) => k.startsWith('verdict:')));
+  await chrome.storage.local.remove(Object.keys(all).filter((k) => k.startsWith('verdict:') || k.startsWith('summary:')));
   showCount();
 });
 

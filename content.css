@@ -64,3 +64,97 @@ html.breather-quiet-cc .caption-window {
   background: #3ea6ff;
   pointer-events: none;
 }
+
+/* A note when Breather can't work on this video (no key, the model call failed). */
+#breather-notice {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(560px, calc(100% - 32px));
+  padding: 10px 10px 10px 14px;
+  border-radius: 12px;
+  background: rgba(28, 28, 28, 0.94);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  font: 400 13px/18px Roboto, Arial, sans-serif;
+  color: #ddd;
+  animation: br-in 0.25s ease-out;
+}
+#breather-notice b { color: #f1f1f1; font-weight: 500; margin-right: 4px; }
+#breather-notice .bn-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#breather-notice .bn-mark { display: inline-flex; gap: 2px; flex: none; }
+#breather-notice .bn-mark i { display: block; width: 3px; height: 12px; border-radius: 1px; background: #ffb454; }
+#breather-notice button { flex: none; padding: 5px 12px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.12); color: #f1f1f1; font: 500 12px/16px Roboto, Arial, sans-serif; cursor: pointer; }
+#breather-notice button:hover { background: rgba(255, 255, 255, 0.2); }
+#breather-notice .bn-close { padding: 2px 8px; font-size: 16px; background: none; color: #aaa; }
+
+/* "Not for me" while staying on the video: a tint over the player until a deliberate hold. */
+#breather-lock {
+  position: absolute;
+  inset: 0;
+  z-index: 1001;
+  display: grid;
+  place-items: center;
+  background: rgba(8, 8, 10, 0.82);
+  backdrop-filter: blur(18px) saturate(0.4);
+  font: 400 15px/22px Roboto, Arial, sans-serif;
+  color: #f1f1f1;
+  cursor: default;
+  animation: br-in 0.35s ease-out;
+}
+#breather-lock .bl-box { max-width: min(420px, 86%); text-align: center; }
+#breather-lock p { margin: 0 0 10px; }
+#breather-lock .bl-label { margin-bottom: 6px; font-size: 12px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: #888; }
+#breather-lock .bl-title { font-size: 20px; line-height: 28px; font-weight: 500; }
+#breather-lock .bl-promise { color: #9a9a9a; }
+#breather-lock .bl-hint { margin-top: 14px; font-size: 13px; color: #8a8a8a; }
+
+/* ---- The summary under the video (summary.js). Sits like YouTube's description box. YouTube's theme
+   variables don't reliably reach it, so it carries its own colors, and summary.js sets data-theme from
+   the theme YouTube is showing. YouTube sets the root font size to 10px, so sizes are in px. */
+#breather-summary {
+  --bs-text: #0f0f0f;
+  --bs-muted: #606060;
+  --bs-surface: rgba(0, 0, 0, 0.05);
+  --bs-accent: #065fd4;
+  --bs-on-accent: #fff;
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--bs-surface);
+  color: var(--bs-text);
+  font: 400 14px/20px Roboto, Arial, sans-serif;
+}
+#breather-summary[data-theme="dark"] {
+  --bs-text: #f1f1f1;
+  --bs-muted: #aaa;
+  --bs-surface: rgba(255, 255, 255, 0.1);
+  --bs-accent: #3ea6ff;
+  --bs-on-accent: #0f0f0f;
+}
+#breather-summary p { margin: 0 0 8px; }
+#breather-summary .bs-label { margin-bottom: 4px; font-size: 12px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--bs-muted); }
+#breather-summary .bs-sections { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+#breather-summary .bs-sections li { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; align-items: baseline; }
+#breather-summary .bs-sections strong { font-weight: 500; }
+#breather-summary .bs-ts {
+  justify-self: start; padding: 2px 8px; border: 0; border-radius: 6px; cursor: pointer;
+  background: color-mix(in srgb, var(--bs-accent) 14%, transparent); color: var(--bs-accent);
+  font: 500 12px/18px ui-monospace, Menlo, monospace;
+}
+#breather-summary .bs-ts:hover { background: var(--bs-accent); color: var(--bs-on-accent); }
+#breather-summary .bs-gist { display: block; color: var(--bs-muted); }
+#breather-summary .bs-note { padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--bs-accent) 10%, transparent); }
+#breather-summary .bs-muted { color: var(--bs-muted); }
+#breather-summary .bs-meta { margin: 12px 0 0; font-size: 12px; color: var(--bs-muted); }
+#breather-summary .bs-link { padding: 0; border: 0; background: none; color: var(--bs-accent); cursor: pointer; font: inherit; text-decoration: underline; }
+#breather-summary .bs-spinner {
+  display: inline-block; width: 10px; height: 10px; margin-right: 8px; vertical-align: -1px;
+  border: 2px solid var(--bs-accent); border-right-color: transparent; border-radius: 50%; animation: bs-spin 0.8s linear infinite;
+}
+#breather-summary .bs-cursor { display: inline-block; width: 7px; height: 1em; margin-left: 2px; vertical-align: text-bottom; background: var(--bs-accent); animation: bs-blink 1s steps(1) infinite; }
+@keyframes bs-spin { to { transform: rotate(360deg); } }
+@keyframes bs-blink { 50% { opacity: 0; } }
