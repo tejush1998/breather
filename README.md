@@ -6,13 +6,13 @@ A lot of YouTube videos open the same way: thirty seconds or so telling you what
 
 Breather gives you that moment. It finds where the pitch ends and pauses there, showing what the video promised along with two buttons: **Keep watching** or **Not for me**.
 
+<p align="center"><img src="media/timeline.gif" alt="A video next to Breather's summary panel: a two-line summary, then four sections with timestamps. The cursor clicks 6:40, and the player jumps to 6:40 and plays." width="820"></p>
+
 ▶ [Watch the 25-second launch video, with sound](media/breather.mp4)
 
 ## Bonus: a timeline under every video
 
 Breather also writes a short summary under each video, between the channel row and the description: two to four sentences on what the video actually argues or shows, then its sections, each with a timestamp you can click to jump there. If the creator added chapters, the sections follow them. A sponsor read gets a section of its own, so you can skip it.
-
-<p align="center"><img src="media/timeline.gif" alt="A video next to Breather's summary panel: a two-line summary, then four sections with timestamps. The cursor clicks 6:40, and the player jumps to 6:40 and plays." width="820"></p>
 
 Both features read the same captions, so turning one off doesn't stop the other. The toolbar popup has a switch for each: **Breather** for the pause, **Timeline** for the summary.
 
