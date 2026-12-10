@@ -1,9 +1,11 @@
 // Runs in YouTube's own page (the MAIN world), where the player's data and InnerTube config live.
 // content.js asks for a video with a `breather:ask` event and gets back, as `breather:video`, its
-// details and the caption events of its opening minutes, read the way YouTube's own page reads them.
-// It returns raw json3 events, which keep their per-word timings.
+// details and its captions, read the way YouTube's own page reads them: raw json3 events for the
+// opening minutes, which keep their per-word timings for the pause, and the whole transcript in
+// ~30-second chunks for the summary.
 (() => {
-  const KEEP_MS = 260_000; // the opening minutes are all the detection reads
+  const KEEP_MS = 380_000; // the opening minutes are all the detection reads
+  const CHUNK_SECONDS = 30;
   const pages = new Map(); // video id → { player, next }, YouTube's own responses for the watch page
   const heard = new Map(); // video id → { url, body }, the last captions the player itself fetched
   const pageFetch = window.fetch.bind(window); // ours, so our own caption requests aren't overheard
@@ -125,7 +127,8 @@
       .map((s) => s.transcriptSegmentRenderer)
       .filter(Boolean)
       .map((s) => ({ tStartMs: Number(s.startMs), dDurationMs: Number(s.endMs) - Number(s.startMs), segs: [{ utf8: text(s.snippet) }] }));
-    return { events: opening(events) };
+    const languages = search?.footer?.transcriptFooterRenderer?.languageMenu?.sortFilterSubMenuRenderer?.subMenuItems ?? [];
+    return { language: languages.find((l) => l.selected)?.title ?? '', events: spoken(events) };
   }
 
   async function fromCaptionUrl(url) {
@@ -138,15 +141,36 @@
 
   function captionEvents(body) {
     if (!body.trim()) throw new Error('came back empty');
-    return opening(JSON.parse(body).events ?? []);
+    return spoken(JSON.parse(body).events ?? []);
   }
 
-  function opening(events) {
+  // The events with words in them, for the whole video. The player's caption response is the whole
+  // track, not just the part being watched.
+  function spoken(events) {
     const kept = events
-      .filter((e) => e.tStartMs <= KEEP_MS && e.segs?.some((s) => s.utf8?.trim()))
+      .filter((e) => e.segs?.some((s) => s.utf8?.trim()))
       .map(({ tStartMs, dDurationMs, segs }) => ({ tStartMs, dDurationMs, segs: segs.map(({ utf8, tOffsetMs }) => ({ utf8, tOffsetMs })) }));
     if (!kept.length) throw new Error('came back empty');
     return kept;
+  }
+
+  // The whole transcript as one chunk per ~30 seconds, { start, text }, for the summary.
+  function chunk(events) {
+    const chunks = [];
+    for (const e of events) {
+      const start = Math.floor(e.tStartMs / 1000);
+      const words = e.segs.map((s) => s.utf8).join('').replace(/\s+/g, ' ').trim();
+      if (!words) continue;
+      if (!chunks.length || start - chunks.at(-1).start >= CHUNK_SECONDS) chunks.push({ start, text: words });
+      else chunks.at(-1).text += ` ${words}`;
+    }
+    return chunks;
+  }
+
+  function trackName(tracks, url) {
+    const params = new URL(url, location.origin).searchParams;
+    const track = tracks.find((t) => t.languageCode === params.get('lang') && (t.kind === 'asr') === (params.get('kind') === 'asr'));
+    return text(track?.name) || params.get('lang') || '';
   }
 
   // Auto-dubbed videos list a caption track per dub; the default audio track's first caption track
@@ -174,9 +198,16 @@
     if (location.search.indexOf(id) < 0) throw new Error('(moved to another video)');
     const root = document.documentElement;
     root.classList.add('breather-quiet-cc');
+    const since = performance.now();
+    let listed = [];
     try {
       p.loadModule?.('captions');
-      p.setOption('captions', 'track', { languageCode: track.languageCode, ...(track.kind ? { kind: track.kind } : {}) });
+      // Ask with the player's own track object when it lists one: on videos with dubbed audio tracks a
+      // bare language code can be ignored.
+      for (let i = 0; i < 12 && !(listed = p.getOption?.('captions', 'tracklist') ?? []).length; i++) await sleep(250);
+      const same = (t) => t.languageCode === track.languageCode;
+      const pick = listed.find((t) => same(t) && (t.kind ?? '') === (track.kind ?? '')) ?? listed.find(same) ?? listed[0];
+      p.setOption('captions', 'track', pick ?? { languageCode: track.languageCode, ...(track.kind ? { kind: track.kind } : {}) });
       for (let i = 0; i < 40 && !heard.get(id)?.body.trim(); i++) await sleep(250);
     } finally {
       // Off again, which is also what the player remembers for the next video.
@@ -185,12 +216,18 @@
       setTimeout(() => root.classList.remove('breather-quiet-cc'), 1000);
     }
     const got = heard.get(id);
-    if (!got?.body.trim()) throw new Error("(the player didn't fetch them)");
+    if (!got?.body.trim()) {
+      // Say what the browser saw, so the next failure explains itself.
+      const seen = performance.getEntriesByType('resource').filter((e) => e.startTime >= since && /timedtext|caption/i.test(e.name)).length;
+      const detail = got ? 'the player fetched them but got nothing back' : seen ? `the browser made ${seen} caption request${seen > 1 ? 's' : ''} Breather couldn't read` : "the player didn't fetch them";
+      throw new Error(`(${detail}; the player listed ${listed.length} track${listed.length === 1 ? '' : 's'})`);
+    }
     return got;
   }
 
   // Tries the player's own caption request, then the transcript panel, then the caption track the
-  // page lists. Returns { events } for the opening minutes, or null when the video has no captions.
+  // page lists, then quietly turning captions on. Returns { language, events, chunks } (events only for
+  // the opening minutes, chunks for the whole video), or null when the video has no captions.
   async function getCaptions(id, { player, next }) {
     const tracks = player?.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? [];
     const failures = [];
@@ -205,18 +242,23 @@
     // The player's own response, or the same request again when it wasn't in json3.
     const fromPlayer = ({ url, body }) =>
       attempt("the player's own captions", async () => ({
+        language: trackName(tracks, url),
         events: new URL(url).searchParams.get('fmt') === 'json3' ? captionEvents(body) : await fromCaptionUrl(url),
       }));
     const caught = heard.get(id);
     const found =
       (caught && (await fromPlayer(caught))) ||
       (await attempt('the transcript panel', () => fromTranscriptPanel(next))) ||
-      (tracks.length && (await attempt('the caption track', async () => ({ events: await fromCaptionUrl(originalTrack(player).baseUrl) })))) ||
+      (tracks.length &&
+        (await attempt('the caption track', async () => {
+          const track = originalTrack(player);
+          return { language: text(track.name) || track.languageCode, events: await fromCaptionUrl(track.baseUrl) };
+        }))) ||
       // With captions already on, the player can ask for them while the two above are failing.
       (heard.get(id) !== caught && (await fromPlayer(heard.get(id)))) ||
       // Captions off: turn them on unseen so the player fetches them with its token, then off again.
       (tracks.length && (await attempt('quietly turning on captions', () => quietCaptions(id, originalTrack(player)).then(fromPlayer))));
-    if (found) return found;
+    if (found) return { language: found.language, events: found.events.filter((e) => e.tStartMs <= KEEP_MS), chunks: chunk(found.events) };
     if (failures.length) throw new Error(failures.join('; '));
     return null;
   }
