@@ -6,9 +6,9 @@ A lot of YouTube videos open the same way: thirty seconds or so telling you what
 
 Breather gives you that moment. It finds where the pitch ends and pauses there, showing what the video promised along with two buttons: **Keep watching** or **Not for me**.
 
-<p align="center"><img src="media/timeline.gif" alt="A video next to Breather's summary panel: a two-line summary, then four sections with timestamps. The cursor clicks 6:40, and the player jumps to 6:40 and plays." width="820"></p>
+<p align="center"><img src="media/breather.gif" alt="The launch video: a creator's hype-filled cold open, then Breather pauses the video where the pitch ends and asks: That was the pitch. It dives in from here. Do you want the rest? Then a summary panel beside the video, where clicking a 6:40 timestamp jumps the player there." width="820"></p>
 
-▶ [Watch the 25-second launch video, with sound](media/breather.mp4)
+▶ [Watch it with sound](media/breather.mp4)
 
 ## Bonus: a timeline under every video
 
